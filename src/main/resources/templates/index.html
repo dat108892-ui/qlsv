@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Quản lý sinh viên</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; }
+  h1 { color: #2c3e50; }
+  .box { background: #f4f6f8; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  input { padding: 8px; margin: 4px 4px 4px 0; border: 1px solid #ccc; border-radius: 4px; }
+  button { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; color: #fff; }
+  .btn-add { background: #27ae60; }
+  .btn-search { background: #2980b9; }
+  .btn-edit { background: #e67e22; }
+  .btn-delete { background: #c0392b; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+  th { background: #34495e; color: #fff; }
+</style>
+</head>
+<body>
+
+<h1>Quản lý sinh viên</h1>
+
+<div class="box">
+  <h3>Tìm kiếm sinh viên theo tên</h3>
+  <input type="text" id="searchName" placeholder="Nhập tên cần tìm...">
+  <button class="btn-search" onclick="searchStudents()">Tìm kiếm</button>
+  <button onclick="loadStudents()">Xem tất cả</button>
+</div>
+
+<div class="box">
+  <h3 id="formTitle">Thêm sinh viên mới</h3>
+  <input type="hidden" id="studentId">
+  <input type="text" id="studentCode" placeholder="Mã SV (VD: SV01)">
+  <input type="text" id="fullName" placeholder="Họ và tên">
+  <input type="email" id="email" placeholder="Email">
+  <input type="text" id="phone" placeholder="Số điện thoại">
+  <input type="text" id="className" placeholder="Lớp (VD: CNTT01)">
+  <br>
+  <button class="btn-add" onclick="saveStudent()" id="saveBtn">Thêm mới</button>
+  <button onclick="resetForm()">Hủy</button>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th><th>Mã SV</th><th>Họ tên</th><th>Email</th><th>SĐT</th><th>Lớp</th><th>Hành động</th>
+    </tr>
+  </thead>
+  <tbody id="studentTableBody"></tbody>
+</table>
+
+<script>
+const API_URL = "/api/students";
+
+// Yêu cầu 7: hiển thị danh sách sinh viên bằng API Get All
+async function loadStudents() {
+  const res = await fetch(API_URL);
+  const students = await res.json();
+  renderTable(students);
+}
+
+// Yêu cầu 10 (phần tìm kiếm): gọi API search theo tên
+async function searchStudents() {
+  const name = document.getElementById("searchName").value.trim();
+  if (!name) { loadStudents(); return; }
+  const res = await fetch(`${API_URL}/search?name=${encodeURIComponent(name)}`);
+  const students = await res.json();
+  renderTable(students);
+}
+
+function renderTable(students) {
+  const tbody = document.getElementById("studentTableBody");
+  tbody.innerHTML = "";
+  students.forEach(sv => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${sv.id}</td>
+        <td>${sv.studentCode ?? ""}</td>
+        <td>${sv.fullName ?? ""}</td>
+        <td>${sv.email ?? ""}</td>
+        <td>${sv.phone ?? ""}</td>
+        <td>${sv.className ?? ""}</td>
+        <td>
+          <button class="btn-edit" onclick='fillForm(${JSON.stringify(sv)})'>Sửa</button>
+          <button class="btn-delete" onclick="deleteStudent('${sv.id}')">Xóa</button>
+        </td>
+      </tr>`;
+  });
+}
+
+// Yêu cầu 10 (phần thêm mới) + Yêu cầu 9 (cập nhật): dùng chung 1 form
+async function saveStudent() {
+  const id = document.getElementById("studentId").value;
+  const student = {
+    studentCode: document.getElementById("studentCode").value,
+    fullName: document.getElementById("fullName").value,
+    email: document.getElementById("email").value,
+    phone: document.getElementById("phone").value,
+    className: document.getElementById("className").value
+  };
+
+  if (id) {
+    // Yêu cầu 9: cập nhật sinh viên -> gọi API POST /update/{id}
+    await fetch(`${API_URL}/update/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(student)
+    });
+  } else {
+    // Yêu cầu 10: thêm mới sinh viên -> gọi API POST
+    await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(student)
+    });
+  }
+  resetForm();
+  loadStudents();
+}
+
+// Yêu cầu 8: xóa sinh viên -> gọi API POST /delete/{id}
+async function deleteStudent(id) {
+  if (!confirm("Bạn chắc chắn muốn xóa sinh viên này?")) return;
+  await fetch(`${API_URL}/delete/${id}`, { method: "POST" });
+  loadStudents();
+}
+
+function fillForm(sv) {
+  document.getElementById("studentId").value = sv.id;
+  document.getElementById("studentCode").value = sv.studentCode ?? "";
+  document.getElementById("fullName").value = sv.fullName ?? "";
+  document.getElementById("email").value = sv.email ?? "";
+  document.getElementById("phone").value = sv.phone ?? "";
+  document.getElementById("className").value = sv.className ?? "";
+  document.getElementById("formTitle").innerText = "Cập nhật sinh viên (ID: " + sv.id + ")";
+  document.getElementById("saveBtn").innerText = "Lưu cập nhật";
+}
+
+function resetForm() {
+  document.getElementById("studentId").value = "";
+  document.getElementById("studentCode").value = "";
+  document.getElementById("fullName").value = "";
+  document.getElementById("email").value = "";
+  document.getElementById("phone").value = "";
+  document.getElementById("className").value = "";
+  document.getElementById("formTitle").innerText = "Thêm sinh viên mới";
+  document.getElementById("saveBtn").innerText = "Thêm mới";
+}
+
+loadStudents();
+</script>
+
+</body>
+</html>
